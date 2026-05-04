@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P&L Отчет — Пельмешка | AIPL</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #8B4513;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --light: #f8f9fa;
+            --dark: #343a40;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+            padding: 24px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 16px;
+            border-bottom: 2px solid var(--primary);
+            margin-bottom: 20px;
+        }
+        .business-info {
+            color: #666;
+            font-size: 14px;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin: 20px 0;
+        }
+        .kpi-card {
+            background: var(--light);
+            padding: 16px;
+            border-radius: 8px;
+            text-align: center;
+            border-left: 4px solid var(--primary);
+        }
+        .kpi-card.danger { border-left-color: var(--danger); }
+        .kpi-card.warning { border-left-color: var(--warning); }
+        .kpi-card.success { border-left-color: var(--success); }
+        .kpi-value {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 8px 0;
+        }
+        .kpi-label {
+            font-size: 12px;
+            color: #666;
+        }
+        .kpi-trend {
+            font-size: 12px;
+            margin-top: 4px;
+        }
+        .kpi-trend.up { color: var(--success); }
+        .kpi-trend.down { color: var(--danger); }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            font-size: 14px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        th {
+            background: var(--primary);
+            color: white;
+            font-weight: 600;
+        }
+        tr:hover { background: #f9f9f9; }
+        .indent { padding-left: 32px !important; color: #555; }
+        .total-row {
+            font-weight: bold;
+            background: #fff3cd !important;
+        }
+        .negative { color: var(--danger); font-weight: 600; }
+        .positive { color: var(--success); font-weight: 600; }
+        
+        .insights {
+            background: #e8f4fd;
+            border-left: 4px solid #0d6efd;
+            padding: 16px;
+            border-radius: 0 8px 8px 0;
+            margin: 20px 0;
+        }
+        .insights.warning {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+        .insights.danger {
+            background: #f8d7da;
+            border-left-color: var(--danger);
+        }
+        
+        .recommendations {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 8px;
+            padding: 16px;
+            margin: 20px 0;
+        }
+        .recommendations ol {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+        .recommendations li {
+            margin: 8px 0;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 20px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn:hover { background: #6d360f; }
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+        }
+        
+        .period-nav {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .period-nav button {
+            background: none;
+            border: 1px solid #ddd;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .alert {
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin: 16px 0;
+            font-size: 14px;
+        }
+        .alert-critical {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .alert-info {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- Header -->
+    <div class="header">
+        <div>
+            <h1 style="margin: 0; color: var(--primary);">🥟 Пельмешка</h1>
+            <div class="business-info">
+                Домашнее производство • Саратов • Планируется УСН 6% • 3 сотрудника
+            </div>
+        </div>
+        <div class="period-nav">
+            <button>← Январь</button>
+            <strong>Март 2026</strong>
+            <button disabled>Февраль →</button>
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-label">💰 Выручка</div>
+            <div class="kpi-value">340 000 ₽</div>
+            <div class="kpi-trend up">↑ +10% к февралю</div>
+        </div>
+        <div class="kpi-card danger">
+            <div class="kpi-label">📉 Чистая прибыль</div>
+            <div class="kpi-value negative">−96 400 ₽</div>
+            <div class="kpi-trend down">⚠️ Убыток</div>
+        </div>
+        <div class="kpi-card danger">
+            <div class="kpi-label">📊 Валовая маржа</div>
+            <div class="kpi-value negative">−7.6%</div>
+            <div class="kpi-trend down">❌ Ниже нормы (40-60%)</div>
+        </div>
+        <div class="kpi-card warning">
+            <div class="kpi-label">🎯 Точка безубыточности</div>
+            <div class="kpi-value">~520 000 ₽</div>
+            <div class="kpi-trend">Не хватает 180 000 ₽</div>
+        </div>
+    </div>
+
+    <!-- Alert -->
+    <div class="alert alert-critical">
+        <strong>⚠️ Критическая ситуация:</strong> Себестоимость продукции (366 000 ₽) превышает выручку (340 000 ₽). 
+        Бизнес теряет деньги на каждом заказе. Требуются срочные меры.
+    </div>
+
+    <!-- P&L Table -->
+    <h3>📊 Отчёт о прибылях и убытках (P&L) — Март 2026</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Статья</th>
+                <th>Сумма (₽)</th>
+                <th>% от выручки</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr style="background: #e8f5e9;">
+                <td>▶ 📈 <strong>ДОХОДЫ</strong></td>
+                <td><strong>340 000</strong></td>
+                <td><strong>100%</strong></td>
+            </tr>
+            <tr>
+                <td class="indent">├─ Продажи через соцсети (340 заказов)</td>
+                <td>340 000</td>
+                <td>100%</td>
+            </tr>
+            
+            <tr style="background: #ffebee;">
+                <td>▶ 📦 <strong>СЕБЕСТОИМОСТЬ (COGS)</strong></td>
+                <td class="negative"><strong>−366 000</strong></td>
+                <td class="negative"><strong>107.6%</strong></td>
+            </tr>
+            <tr>
+                <td class="indent">├─ Сырьё (мясо, мука, специи)</td>
+                <td class="negative">−166 000</td>
+                <td class="negative">48.8%</td>
+            </tr>
+            <tr>
+                <td class="indent">├─ Упаковка (пакеты, контейнеры)</td>
+                <td class="negative">−50 000</td>
+                <td class="negative">14.7%</td>
+            </tr>
+            <tr>
+                <td class="indent">└─ Зарплата лепщиков (фиксированно)</td>
+                <td class="negative">−150 000</td>
+                <td class="negative">44.1% ⚠️</td>
+            </tr>
+            
+            <tr class="total-row danger">
+                <td>💰 <strong>ВАЛОВАЯ ПРИБЫЛЬ</strong></td>
+                <td class="negative"><strong>−26 000</strong></td>
+                <td class="negative"><strong>−7.6%</strong></td>
+            </tr>
+            
+            <tr style="background: #fff3e0;">
+                <td>▶ 🏢 <strong>ОПЕРАЦИОННЫЕ РАСХОДЫ (OPEX)</strong></td>
+                <td class="negative"><strong>−50 000</strong></td>
+                <td class="negative"><strong>14.7%</strong></td>
+            </tr>
+            <tr>
+                <td class="indent">├─ Коммунальные услуги</td>
+                <td class="negative">−20 000</td>
+                <td class="negative">5.9%</td>
+            </tr>
+            <tr>
+                <td class="indent">├─ Доставка заказов</td>
+                <td class="negative">−10 000</td>
+                <td class="negative">2.9%</td>
+            </tr>
+            <tr>
+                <td class="indent">├─ Маркетинг (таргет, блогеры)</td>
+                <td class="negative">−10 000</td>
+                <td class="negative">2.9%</td>
+            </tr>
+            <tr>
+                <td class="indent">└─ Хозяйственные расходы</td>
+                <td class="negative">−10 000</td>
+                <td class="negative">2.9%</td>
+            </tr>
+            
+            <tr class="total-row danger">
+                <td>📈 <strong>ОПЕРАЦИОННАЯ ПРИБЫЛЬ (EBIT)</strong></td>
+                <td class="negative"><strong>−76 000</strong></td>
+                <td class="negative"><strong>−22.4%</strong></td>
+            </tr>
+            
+            <tr>
+                <td>💸 CAPEX (оборудование, разово)</td>
+                <td class="negative">−50 000</td>
+                <td>—</td>
+            </tr>
+            <tr>
+                <td>🧾 Налог УСН 6% (расчётный)</td>
+                <td class="negative">−20 400</td>
+                <td>6.0%</td>
+            </tr>
+            
+            <tr class="total-row danger" style="background: #ffcdd2 !important;">
+                <td>✅ <strong>ЧИСТАЯ ПРИБЫЛЬ</strong></td>
+                <td class="negative"><strong>−96 400</strong></td>
+                <td class="negative"><strong>−28.4%</strong></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- Chart -->
+    <h3>📈 Структура доходов и расходов</h3>
+    <div class="chart-container">
+        <canvas id="pnlChart"></canvas>
+    </div>
+
+    <!-- Insights -->
+    <div class="insights danger">
+        <strong>❌ Главная проблема:</strong><br>
+        Себестоимость продукции превышает выручку на <strong>26 000 ₽</strong>. 
+        Основные причины:
+        <ul>
+            <li>Фиксированная зарплата лепщиков (150 000 ₽) не масштабируется с объёмом продаж</li>
+            <li>Доля сырья (48.8%) близка к верхней границе нормы для производства (≤50%)</li>
+            <li>Средний чек 1 000 ₽ может быть недостаточным при текущей структуре затрат</li>
+        </ul>
+    </div>
+
+    <div class="insights">
+        <strong>✅ Хорошая новость:</strong><br>
+        • Выручка растёт: +21% за квартал (280К → 340К ₽)<br>
+        • Операционные расходы под контролем: 14.7% от выручки ✅<br>
+        • Маркетинг и доставка — всего 5.8%, что эффективно для канала соцсетей
+    </div>
+
+    <!-- Recommendations -->
+    <div class="recommendations">
+        <strong>🎯 Рекомендации (по приоритету):</strong>
+        <ol>
+            <li><strong>Срочно:</strong> Пересчитайте себестоимость одного заказа. 
+                При 340 заказах: 366 000 ₽ ÷ 340 = <strong>1 076 ₽/заказ</strong>. 
+                При среднем чеке 1 000 ₽ вы теряете 76 ₽ с каждого заказа. 
+                → Повысьте цены минимум на 10-15% или оптимизируйте рецептуру.</li>
+            
+            <li><strong>Важно:</strong> Сделайте часть зарплаты лепщиков переменной. 
+                Например: фикс 80 000 ₽ + 20-30 ₽ за единицу продукции. 
+                Это снизит риски при падении спроса и мотивирует команду.</li>
+            
+            <li><strong>Тест:</strong> Введите «премиум-наборы» с наценкой 25-30%. 
+                Даже 20% заказов по повышенной цене могут вывести валовую маржу в плюс.</li>
+            
+            <li><strong>План:</strong> При регистрации ИП выберите УСН «Доходы минус расходы» (15%), 
+                а не «Доходы» (6%) — при текущей структуре это может снизить налоговую нагрузку.</li>
+        </ol>
+    </div>
+
+    <!-- Quick Metrics -->
+    <h4>📊 Быстрые метрики</h4>
+    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+        <div class="kpi-card">
+            <div class="kpi-label">👥 Выручка на сотрудника</div>
+            <div class="kpi-value">113 333 ₽</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">🥟 Заказы в день</div>
+            <div class="kpi-value">~11</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">📦 Средний чек</div>
+            <div class="kpi-value">1 000 ₽</div>
+        </div>
+        <div class="kpi-card warning">
+            <div class="kpi-label">📈 Запас прочности</div>
+            <div class="kpi-value negative">−35%</div>
+        </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions">
+        <button class="btn">📥 Скачать PDF</button>
+        <button class="btn btn-outline">📋 Детализация по дням</button>
+        <button class="btn btn-outline">📈 Сравнить с периодом</button>
+        <button class="btn btn-outline">🤔 Задать вопрос ИИ</button>
+    </div>
+
+    <!-- Disclaimer -->
+    <div style="margin-top: 30px; padding-top: 16px; border-top: 1px solid #eee; font-size: 12px; color: #666;">
+        <em>* Отчёт построен на предоставленных транзакциях. Для точного расчёта налогов и официальной отчётности 
+        рекомендуем проконсультироваться с бухгалтером после регистрации ИП. Данные за март 2026.</em>
+    </div>
+</div>
+
+<script>
+    // Chart.js visualization
+    const ctx = document.getElementById('pnlChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Выручка', 'COGS', 'Валовая прибыль', 'OPEX', 'EBIT', 'Налог', 'Чистая прибыль'],
+            datasets: [{
+                label: 'Сумма (₽)',
+                data: [340000, -366000, -26000, -50000, -76000, -20400, -96400],
+                backgroundColor: [
+                    '#28a745', '#dc3545', '#dc3545', '#fd7e14', '#dc3545', '#6c757d', '#dc3545'
+                ],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return new Intl.NumberFormat('ru-RU', {
+                                style: 'currency',
+                                currency: 'RUB',
+                                maximumFractionDigits: 0
+                            }).format(context.parsed.y);
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return (value / 1000) + 'K ₽';
+                        }
+                    }
+                }
+            }
+        }
+    });
+</script>
+</body>
+</html>
